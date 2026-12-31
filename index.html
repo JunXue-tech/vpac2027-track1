@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>VoicePrivacy 2027 · Track 1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#16213a;font:15px/1.7 system-ui,"PingFang SC",sans-serif;min-height:100vh;display:grid;place-items:center}main{width:min(90vw,460px);padding:32px;background:white;border:1px solid #e2e8f1;border-radius:20px;box-shadow:0 12px 48px #223f8310}p{margin:0;color:#566680}b{color:#2858e7;letter-spacing:.04em;font-size:14px}h1{font-size:23px;margin:18px 0 6px}progress{width:100%;height:5px;accent-color:#2858e7}button{border:0;background:#2858e7;color:white;border-radius:10px;cursor:pointer;margin-top:22px;padding:9px 18px;font-size:14px}
+</style></head>
+<body>
+<main><b>VoicePrivacy 2027　/　Track 1</b><h1>打开团队看板</h1><p id="hint">正在读取最新实验记录…</p><progress aria-label="正在加载"></progress><button hidden>重新加载</button></main>
+<script>
+(async function(){
+ const slug=location.hash.slice(1).split('/')[0], hint=document.querySelector('#hint')
+ function error(message,again=true){
+    hint.textContent=message
+    document.querySelector('progress').hidden=true
+    const button=document.querySelector('button')
+    button.hidden=!again;button.onclick=()=>location.reload()
+    window.onhashchange=()=>location.reload()
+ }
+ if(!/^[a-zA-Z0-9_-]{43}$/.test(slug))return error('请使用分享人发来的完整链接，保留地址中 # 及其后面的内容。',false)
+ if(!globalThis.crypto?.subtle||!window.DecompressionStream)return error('请用新版 Chrome、Edge、Firefox 或 Safari 通过 HTTPS 打开。',false)
+ try{
+   const bytes=Uint8Array.from(atob(slug.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0))
+   const k=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt'])
+   async function get(file){
+      const response=await fetch(file,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})
+      if(!response.ok)throw new Error('request')
+      return response
+   }
+   async function open(name){
+      const bytes=await (await get(name)).arrayBuffer()
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:new TextEncoder().encode(name.split('?')[0])},k,bytes.slice(12))
+      return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+   }
+   const current=async()=>(await (await get('revision.txt?v='+Date.now())).text()).trim()
+   const rev=await current()
+   if(!/^[0-9a-f]{32}$/.test(rev))throw new Error('revision')
+   const html=await open('snapshot.bin?v='+rev)
+   if(!html.startsWith('<!doctype html>')||!html.includes('name="team-rev" content="'+rev+'"'))throw new Error('version')
+   window.teamReader={
+      current,rev,
+      read:async id=>{
+        if(!/^[0-9a-f]{24}$/.test(id))throw new Error('file')
+        return JSON.parse(await open('sources/'+id+'.bin'))
+      }
+   }
+   document.open()
+   document.write(html)
+   document.close()
+ }catch(e){error(e.name==='OperationError'?'链接不完整或已更换。请核对分享地址。':'暂时无法读取最新版本，请稍后重试。')}
+})()
+</script></body></html>
